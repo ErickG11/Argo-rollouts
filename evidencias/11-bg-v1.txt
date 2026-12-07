@@ -1,0 +1,22 @@
+$ kubectl argo rollouts get rollout zentinel-bluegreen
+Name:            zentinel-bluegreen
+Namespace:       zentinel
+Status:          ✔ Healthy
+Strategy:        BlueGreen
+Images:          zentinel-store:1.0.0 (stable, active)
+Replicas:
+  Desired:       5
+  Current:       5
+  Updated:       5
+  Ready:         5
+  Available:     5
+
+NAME                                            KIND        STATUS     AGE  INFO
+⟳ zentinel-bluegreen                            Rollout     ✔ Healthy  8s   
+└──# revision:1                                                             
+   └──⧉ zentinel-bluegreen-774d446c8d           ReplicaSet  ✔ Healthy  8s   stable,active
+      ├──□ zentinel-bluegreen-774d446c8d-dvm5f  Pod         ✔ Running  8s   ready:1/1
+      ├──□ zentinel-bluegreen-774d446c8d-m69vk  Pod         ✔ Running  8s   ready:1/1
+      ├──□ zentinel-bluegreen-774d446c8d-n2sn4  Pod         ✔ Running  8s   ready:1/1
+      ├──□ zentinel-bluegreen-774d446c8d-vnmhc  Pod         ✔ Running  8s   ready:1/1
+      └──□ zentinel-bluegreen-774d446c8d-wtfjg  Pod         ✔ Running  8s   ready:1/1

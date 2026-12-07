@@ -1,0 +1,30 @@
+$ kubectl argo rollouts get rollout zentinel-canary
+Name:            zentinel-canary
+Namespace:       zentinel
+Status:          ॥ Paused
+Message:         CanaryPauseStep
+Strategy:        Canary
+  Step:          1/8
+  SetWeight:     20
+  ActualWeight:  20
+Images:          zentinel-store:1.0.0 (stable)
+                 zentinel-store:2.0.0 (canary)
+Replicas:
+  Desired:       5
+  Current:       5
+  Updated:       1
+  Ready:         5
+  Available:     5
+
+NAME                                         KIND        STATUS         AGE  INFO
+⟳ zentinel-canary                            Rollout     ॥ Paused       26s  
+├──# revision:2                                                              
+│  └──⧉ zentinel-canary-64b9785c46           ReplicaSet  ✔ Healthy      8s   canary
+│     └──□ zentinel-canary-64b9785c46-sk9js  Pod         ✔ Running      8s   ready:1/1
+└──# revision:1                                                              
+   └──⧉ zentinel-canary-6b576b9c79           ReplicaSet  ✔ Healthy      26s  stable
+      ├──□ zentinel-canary-6b576b9c79-4hrcw  Pod         ✔ Running      25s  ready:1/1
+      ├──□ zentinel-canary-6b576b9c79-52m9x  Pod         ✔ Running      25s  ready:1/1
+      ├──□ zentinel-canary-6b576b9c79-dt2rf  Pod         ✔ Running      25s  ready:1/1
+      ├──□ zentinel-canary-6b576b9c79-nfw85  Pod         ◌ Terminating  25s  ready:0/1
+      └──□ zentinel-canary-6b576b9c79-p9ddh  Pod         ✔ Running      25s  ready:1/1

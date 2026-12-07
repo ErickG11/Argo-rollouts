@@ -5,7 +5,7 @@ function Check { if ($LASTEXITCODE -ne 0) { throw "El comando anterior fallo" } 
 minikube start; Check
 $ns = kubectl get namespace argo-rollouts --ignore-not-found
 if (-not $ns) { kubectl create namespace argo-rollouts; Check }
-kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml; Check
+kubectl apply --server-side --force-conflicts -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml; Check
 kubectl rollout status deployment/argo-rollouts -n argo-rollouts --timeout=180s; Check
 
 # Plugin de kubectl (binario oficial de Argo)

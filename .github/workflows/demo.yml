@@ -1,0 +1,48 @@
+name: demo-argo-rollouts
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/**', 'canary/**', 'bluegreen/**', 'scripts/**', '.github/workflows/**']
+permissions:
+  contents: write
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: demo
+      - name: Construir y cargar las imágenes v1, v2 y v3 (defectuosa)
+        run: |
+          docker build -t zentinel-store:1.0.0 --build-arg APP_VERSION=1.0.0 app/
+          docker build -t zentinel-store:2.0.0 --build-arg APP_VERSION=2.0.0 --build-arg VITE_BANNER="Zentinel Store v2.0.0: nuevas ofertas" app/
+          docker build -t zentinel-store:3.0.0 --build-arg APP_VERSION=3.0.0 --build-arg VITE_BANNER="Zentinel Store v3.0.0" --build-arg SIMULAR_FALLA=true app/
+          for v in 1.0.0 2.0.0 3.0.0; do kind load docker-image zentinel-store:$v --name demo; done
+      - name: Instalar Argo Rollouts
+        run: |
+          kubectl create namespace argo-rollouts
+          kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
+          kubectl rollout status deployment/argo-rollouts -n argo-rollouts --timeout=180s
+          curl -fsSL -o kubectl-argo-rollouts https://github.com/argoproj/argo-rollouts/releases/latest/download/kubectl-argo-rollouts-linux-amd64
+          sudo install kubectl-argo-rollouts /usr/local/bin/
+      - name: Instalar navegador para capturas
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Ejecutar Canary, Blue/Green y rollback
+        run: bash scripts/demo.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencias
+          path: evidencias/
+      - name: Guardar evidencias en el repositorio
+        if: always()
+        run: |
+          git config user.name "ErickG11"
+          git config user.email "105871263+ErickG11@users.noreply.github.com"
+          git add evidencias
+          git diff --cached --quiet || (git commit -m "Evidencias de la ejecucion ${GITHUB_RUN_ID}" && git push)

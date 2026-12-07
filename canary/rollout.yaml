@@ -1,0 +1,66 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: zentinel-canary
+spec:
+  replicas: 5
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: zentinel-canary
+  template:
+    metadata:
+      labels:
+        app: zentinel-canary
+    spec:
+      containers:
+        - name: app
+          image: zentinel-store:1.0.0   # v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: APP_ENV
+              value: production
+            - name: RATE_LIMIT_ENABLED
+              value: "false"
+            - name: ORDER_SIGNING_KEY   # clave pública de demo, no es un secreto
+              value: zentinel-demo-public-key-not-a-secret
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+  strategy:
+    canary:
+      steps:
+        - setWeight: 20
+        - pause: {}              # promoción manual obligatoria
+        - setWeight: 40
+        - pause: {duration: 2m}  # ventana de validación manual
+        - setWeight: 60
+        - pause: {duration: 2m}
+        - setWeight: 80
+        - pause: {duration: 2m}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zentinel-canary
+spec:
+  selector:
+    app: zentinel-canary
+  ports:
+    - port: 80
+      targetPort: http

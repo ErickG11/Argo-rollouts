@@ -1,0 +1,112 @@
+# EXTRA (no es parte de la entrega): el Rollout se aborta solo si la API responde 500.
+# Un "Job" lanza un pod con curl contra el pod canario (no contra todo el servicio),
+# asi no depende del azar del reparto. No necesita Prometheus.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: chequeo-api
+spec:
+  metrics:
+    - name: api-sin-500
+      count: 1
+      failureLimit: 0          # un solo fallo = analisis fallido = abort automatico
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            template:
+              spec:
+                restartPolicy: Never
+                containers:
+                  - name: curl
+                    image: curlimages/curl
+                    command: ["sh", "-c"]
+                    args:
+                      - |
+                        for i in $(seq 10); do
+                          code=$(curl -s -o /dev/null -w "%{http_code}" http://zentinel-auto-canary/api/system/info)
+                          echo "intento $i -> HTTP $code"
+                          [ "$code" = "200" ] || exit 1
+                        done
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: zentinel-auto
+spec:
+  replicas: 5
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: zentinel-auto
+  template:
+    metadata:
+      labels:
+        app: zentinel-auto
+    spec:
+      containers:
+        - name: app
+          image: zentinel-store:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: APP_ENV
+              value: production
+            - name: RATE_LIMIT_ENABLED
+              value: "false"
+            - name: ORDER_SIGNING_KEY
+              value: zentinel-demo-public-key-not-a-secret
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+  strategy:
+    canary:
+      canaryService: zentinel-auto-canary   # Argo lo apunta SOLO a los pods nuevos
+      stableService: zentinel-auto-stable   # ... y este solo a los estables
+      steps:
+        - setWeight: 20
+        - analysis:                          # el "guardia" revisa antes de seguir
+            templates:
+              - templateName: chequeo-api
+        - setWeight: 40
+        - pause: {duration: 10s}
+        - setWeight: 60
+        - pause: {duration: 10s}
+        - setWeight: 80
+        - pause: {duration: 10s}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zentinel-auto-canary
+spec:
+  selector:
+    app: zentinel-auto
+  ports:
+    - port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zentinel-auto-stable
+spec:
+  selector:
+    app: zentinel-auto
+  ports:
+    - port: 80
+      targetPort: http
